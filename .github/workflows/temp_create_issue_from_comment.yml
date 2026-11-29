@@ -7,7 +7,6 @@ on:
 env:
   unread: Unread
   in_progress: In Progress
-  gh_project_token: ${{ secrets.GH_TOKEN }}
   user: HiromiShikata
   project_id: 48
   project_v2_id: PVT_kwHOAGJHa84AFWnr
@@ -66,6 +65,7 @@ jobs:
         if: ${{ github.event_name == 'issue_comment' && github.event.action == 'created' && startsWith(github.event.comment.body, '/movenextactiondateto') }}
         env:
           COMMENT_BODY: ${{ github.event.comment.body }}
+          gh_project_token: ${{ secrets.GH_TOKEN }}
         run: |
           DATE_STRING=$(echo "$COMMENT_BODY" | grep -oP '(?<=/movenextactiondateto )\d{8}')
           OWNER=$(echo ${{ github.repository }} | cut -d '/' -f 1)
