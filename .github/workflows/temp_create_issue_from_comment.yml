@@ -7,7 +7,6 @@ on:
 env:
   unread: Unread
   in_progress: In Progress
-  gh_project_token: ${{ secrets.GH_TOKEN }}
   user: HiromiShikata
   project_id: 48
   project_v2_id: PVT_kwHOAGJHa84AFWnr
@@ -20,6 +19,7 @@ jobs:
   create_issue:
     if: ${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     permissions:
       contents: read
       issues: write
@@ -29,7 +29,7 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
       - name: Create Issue
         if: ${{ github.event_name == 'issue_comment' && github.event.action == 'created' && startsWith(github.event.comment.body, '/createissue') }}
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
@@ -51,7 +51,7 @@ jobs:
             });
       - name: Close Issue
         if: ${{ github.event_name == 'issue_comment' && github.event.action == 'created' && (contains(github.event.comment.body, '/close') || contains(github.event.comment.body, '/done')) }}
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
@@ -66,6 +66,7 @@ jobs:
         if: ${{ github.event_name == 'issue_comment' && github.event.action == 'created' && startsWith(github.event.comment.body, '/movenextactiondateto') }}
         env:
           COMMENT_BODY: ${{ github.event.comment.body }}
+          gh_project_token: ${{ secrets.GH_TOKEN }}
         run: |
           DATE_STRING=$(echo "$COMMENT_BODY" | grep -oP '(?<=/movenextactiondateto )\d{8}')
           OWNER=$(echo ${{ github.repository }} | cut -d '/' -f 1)
