@@ -31,6 +31,7 @@ jobs:
   umino-job:
     if: >-
       (github.event_name == 'pull_request' &&
+       vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' &&
        (github.event.action == 'opened' ||
         github.event.action == 'reopened' ||
         github.event.action == 'edited' ||
@@ -41,7 +42,9 @@ jobs:
        github.actor != 'app/dependabot' &&
        github.event.action != 'labeled' &&
        github.event_name == 'issues' &&
-       (github.event.action == 'opened' || github.event.action == 'reopened'))
+       (github.event.action == 'reopened' ||
+        (github.event.action == 'opened' &&
+         !(vars.BOARD_AUTO_ADD == 'true' && github.event.issue.user.type != 'Bot'))))
     runs-on: ubuntu-slim
     permissions:
       contents: read
@@ -52,7 +55,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 7
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - name: Generate hs-bot-gh-ap installation token
@@ -60,7 +63,7 @@ jobs:
         if: >-
           github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot'
           && (github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
@@ -76,7 +79,7 @@ jobs:
           github.event_name == 'issues' && github.event.issue.state == 'open' &&
           (github.event.action == 'opened' || github.event.action == 'reopened')
         with:
-          node-version: 24
+          node-version: 26.13.1
       - name: Select project board
         id: board
         run: |
@@ -180,20 +183,6 @@ jobs:
         with:
           assignees: HiromiShikata
           repo-token: ${{ steps.app-token.outputs.token }}
-      - name: Auto assign PR to owner
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.action == 'opened' &&
-          github.repository != 'HiromiShikata/test-repository' &&
-          github.actor != 'dependabot[bot]' &&
-          github.actor != 'renovate[bot]' &&
-          github.actor != 'app/dependabot' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        uses: pozil/auto-assign-issue@d6e511896e5f1d2408e74db74416647d8ff80c8c # v4.1.0
-        with:
-          assignees: HiromiShikata
-          repo-token: ${{ steps.app-token.outputs.token }}
-
       - name: Checkout code
         id: commit-lint-checkout
         if: >-
@@ -235,7 +224,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true'
         continue-on-error: true
-        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -331,7 +320,7 @@ jobs:
         id: linked-issues-app-token
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
           private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
@@ -352,7 +341,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' && (github.event.action == 'edited' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
         with:
-          node-version: 24
+          node-version: 26.13.1
       - name: Check linked issues in pull request description
         id: linked-issues
         if: >-
@@ -377,54 +366,3 @@ jobs:
           LINKED_ISSUES_OUTCOME: ${{ steps.linked-issues.outcome }}
           DONT_MERGE_OUTCOME: ${{ steps.dont-merge.outcome }}
         run: bash scripts/pull-request-check-gate.sh
-
-  check_pull_requests_to_link_issues:
-    runs-on: ubuntu-slim
-    timeout-minutes: 7
-    name: Check linked issues in pull requests
-    if: >-
-      vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI != 'true' &&
-      github.repository != 'HiromiShikata/test-repository' &&
-      (github.event_name == 'pull_request') &&
-      (github.event.action == 'edited' ||
-       github.event.action == 'synchronize' ||
-       github.event.action == 'reopened') &&
-      github.actor != 'dependabot[bot]' &&
-      github.actor != 'renovate[bot]' &&
-      github.actor != 'app/dependabot' &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
-    steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
-        with:
-          egress-policy: audit
-      - name: Generate hs-bot-gh-ap installation token
-        id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
-        with:
-          client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
-          private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
-          owner: HiromiShikata
-          permission-contents: read
-          permission-issues: read
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        with:
-          node-version: 24
-      - name: Check linked issues in pull request description
-        id: check-linked-issues
-        if: >-
-          github.event.pull_request.user.login != 'dependabot[bot]' &&
-          github.event.pull_request.user.login != 'app/dependabot'
-        run: bash scripts/check-pull-request-linked-issues-runner.sh
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          ACCOUNT_OWNER: HiromiShikata
